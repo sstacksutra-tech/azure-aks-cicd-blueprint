@@ -1,0 +1,78 @@
+trigger:
+  branches:
+    include:
+      - main
+
+variables:
+  azureSubscription: 'Azure-Prod-ServiceConnection'
+  resourceGroup: 'rg-stacksutra-prod'
+  location: 'eastus'
+  acrName: 'acrstacksutraprod.azurecr.io'
+  imageName: 'core-api'
+  aksCluster: 'aks-stacksutra-prod'
+
+stages:
+  - stage: DeployInfrastructure
+    displayName: 'Deploy Azure Infra (ARM)'
+    jobs:
+      - job: DeployARM
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - task: AzureResourceManagerTemplateDeployment@3
+            displayName: 'Provision ACR & AKS via ARM'
+            inputs:
+              deploymentScope: 'Resource Group'
+              azureResourceManagerConnection: '$(azureSubscription)'
+              action: 'Create Or Update Resource Group'
+              resourceGroupName: '$(resourceGroup)'
+              location: '$(location)'
+              templateLocation: 'Linked artifact'
+              csmFile: 'infra/azuredeploy.json'
+              overrideParameters: '-environmentName prod'
+              deploymentMode: 'Incremental'
+
+  - stage: BuildAndPush
+    displayName: 'Build & Push Docker Image'
+    dependsOn: DeployInfrastructure
+    condition: succeeded()
+    jobs:
+      - job: Build
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - task: Docker@2
+            displayName: 'Build and Push to ACR'
+            inputs:
+              containerRegistry: '$(acrName)'
+              repository: '$(imageName)'
+              command: 'buildAndPush'
+              Dockerfile: '**/Dockerfile'
+              tags: |
+                $(Build.BuildId)
+                latest
+
+  - stage: DeployToAKS
+    displayName: 'Deploy to Production AKS'
+    dependsOn: BuildAndPush
+    condition: succeeded()
+    jobs:
+      - deployment: Deploy
+        environment: 'production-aks'
+        pool:
+          vmImage: 'ubuntu-latest'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - task: KubernetesManifest@1
+                  displayName: 'Deploy Manifests to AKS'
+                  inputs:
+                    action: 'deploy'
+                    connectionType: 'azureResourceManager'
+                    azureSubscriptionConnection: '$(azureSubscription)'
+                    azureResourceGroup: '$(resourceGroup)'
+                    kubernetesCluster: '$(aksCluster)'
+                    manifests: |
+                      manifests/deployment.yaml
+                      manifests/service.yaml
