@@ -1,6 +1,6 @@
 # Azure AKS & Multi-Stage CI/CD Blueprint
 
-A modular, reusable reference architecture demonstrating automated Azure infrastructure provisioning and zero-downtime Kubernetes deployments using **Azure Bicep**, **Azure DevOps (ADO)**, and **AKS**.
+A modular, reusable reference architecture demonstrating automated Azure infrastructure provisioning and zero-downtime Kubernetes deployments using **ARM Templates**, **Azure DevOps (ADO)**, and **AKS**.
 
 ## Architecture Highlights
 - **Infrastructure as Code (IaC):** Parameterized Azure Bicep templates provisioning Azure Container Registry (ACR) and AKS with RBAC enabled.
@@ -10,7 +10,7 @@ A modular, reusable reference architecture demonstrating automated Azure infrast
 ## Repository Structure
 ``` text
 ├── infra/
-│ └── main.bicep # Reusable Azure AKS & ACR Bicep template
+│ └── azuredeploy.json # Reusable Azure AKS & ACR Bicep template
 ├── pipelines/
 │ └── azure-pipelines.yml # Multi-stage CI/CD pipeline (Build & Deploy)
 └── README.md
